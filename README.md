@@ -1,8 +1,22 @@
-# Camera Media Renamer
+# Media File Organizer
 
-A local-first Python TUI for bulk renaming photos and videos with camera metadata. Every change is previewed and confirmed before any file is moved.
+A local-first Python TUI for finding duplicates across a drive and bulk renaming photos and videos with camera metadata. Scanning is read-only, and every rename is previewed and confirmed before any file is moved.
 
-## Name format
+## Duplicate finder
+
+The duplicate finder scans **all regular files**, not only photos and videos. It groups files by size, hashes same-size candidates with SHA-256, and compares matching hashes byte-for-byte before reporting a duplicate group.
+
+The results table lists every file in every duplicate group. Highlight a file or press Enter on it to see:
+
+- The selected file's full path.
+- The file size and number of copies.
+- The full path of every other duplicate location.
+
+The summary includes the number of scanned files, duplicate groups, duplicate files, scan warnings, and the space occupied by extra copies. Unreadable paths are reported as warnings without stopping the rest of the scan.
+
+Symlinked files and directories are skipped, and the scanner does not cross into other mounted filesystems beneath the selected folder. Nested folder selections are deduplicated. Large drives can take time to hash; live progress and a **Cancel scan** button are provided.
+
+## Media name format
 
 ```text
 <YYYYMMDD_HHMM>-<camera_type>-<EVENT>-<part>.<extension>
@@ -31,7 +45,7 @@ Python 3.10 or newer is required.
 python -m pip install .
 ```
 
-For isolated installation, `pipx install .` also works. ExifTool is strongly recommended for HEIC, RAW, and video files because it supports the widest range of camera metadata. FFmpeg/ffprobe is an optional video metadata fallback. Both programs must be on `PATH`; the application itself only requires Python, Pillow, and Textual.
+For isolated installation, `pipx install .` also works. ExifTool is strongly recommended for HEIC, RAW, and video renaming because it supports the widest range of camera metadata. FFmpeg/ffprobe is an optional video metadata fallback. Neither program is needed for duplicate finding. Both must be on `PATH` when used; the application itself only requires Python, Pillow, and Textual.
 
 On Ubuntu/Debian, the optional metadata tools can be installed with:
 
@@ -51,29 +65,37 @@ brew install exiftool ffmpeg
 media-renamer /path/to/media-parent
 ```
 
-If no path is supplied, the current directory is used.
+If no path is supplied, the current directory is used. Press `Ctrl+Q` to quit.
 
-1. Edit the parent folder if needed and choose **Load folders**.
-2. Select **[This folder]** or one or more subfolders. Use Space to toggle a selection.
-3. Optionally enable **Include subfolders**, enter a manual event, or disable file-timestamp fallback.
-4. Choose **Preview renames** or press `Ctrl+P`. Check the old name, new name, capture date, camera, event, part, and date source.
-5. Resolve any blocking conflicts, then choose **Apply renames** and confirm. Press `Ctrl+Q` to quit.
+### Find duplicates on a mounted drive
 
-The file-timestamp fallback is enabled by default so files without camera dates can still be organized. The preview marks these files as `File modification time (fallback)`; disable the fallback to exclude them instead.
+1. Enter the mounted drive's path, such as `/mnt/usb` or `D:\`, and choose **Load folders**.
+2. Select **[This folder]**, or select one or more subfolders. Use Space to toggle a selection.
+3. Choose **Find duplicates**. This scan is always recursive and includes every regular file type; the renamer's **Include subfolders** checkbox does not limit it.
+4. Open **3. Duplicates** to review all duplicate files. Select any row to see its other matching locations in the details pane.
+5. Use **Cancel scan** if a large scan needs to be stopped. No files are changed or deleted.
 
-The preview also warns about exact duplicate files. Files are grouped by size, hashed with SHA-256, and compared byte-for-byte before a duplicate is reported. Duplicate warnings do not block renaming, and the tool never deletes files automatically.
+### Rename photos and videos
 
-Common photo formats (JPEG, PNG, TIFF, HEIC/HEIF, DNG, CR2/CR3, NEF, ARW, ORF, RW2, and others) and video formats (MP4, MOV, M4V, AVI, MKV, MPEG, 3GP, MTS, and M2TS) are recognized. Metadata support for a particular camera or container depends on the installed reader.
+1. Select the folders containing the media.
+2. Optionally enable **Include subfolders**, enter a manual event, or disable file-timestamp fallback.
+3. Choose **Preview renames** or press `Ctrl+P`. Check the old name, new name, capture date, camera, event, part, and date source.
+4. Resolve any blocking conflicts, then choose **Apply renames** and confirm.
+
+The file-timestamp fallback is enabled by default so files without camera dates can still be organized. The preview marks these files as `File modification time (fallback)`; disable the fallback to exclude them instead. The rename preview also warns about exact duplicates within the media being renamed.
+
+Common photo formats (JPEG, PNG, TIFF, HEIC/HEIF, DNG, CR2/CR3, NEF, ARW, ORF, RW2, and others) and video formats (MP4, MOV, M4V, AVI, MKV, MPEG, 3GP, MTS, and M2TS) are recognized for renaming. Metadata support for a particular camera or container depends on the installed reader.
 
 ## Safety behavior
 
-- Nothing is renamed or deleted during scanning or preview.
-- Existing destinations are never intentionally overwritten; conflicts block the whole apply operation.
-- Changing any selection or option invalidates the current preview.
+- Duplicate scans are read-only; nothing is renamed or deleted.
+- Nothing is renamed during media scanning or preview.
+- Existing rename destinations are never intentionally overwritten; conflicts block the whole apply operation.
+- Changing any rename selection or option invalidates the current rename preview.
 - Apply requires a separate confirmation.
 - If an apply operation fails partway through, completed renames are rolled back where possible and any rollback errors are reported.
 
-Back up irreplaceable media before using any bulk-renaming tool.
+Back up irreplaceable data before using any bulk file-management tool.
 
 ## Development
 
@@ -82,4 +104,4 @@ python -m pip install -e '.[dev]'
 pytest
 ```
 
-The metadata reader and rename planner are independent of the TUI and can be tested without a terminal. The test suite also exercises the Textual workflow headlessly.
+The duplicate scanner, metadata reader, and rename planner are independent of the TUI and can be tested without a terminal. The test suite also exercises the renaming and duplicate-location Textual workflows headlessly.
